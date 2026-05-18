@@ -66,7 +66,7 @@ mapboxgl.accessToken = 'pk.eyJ1Ijoid2V3MDYyIiwiYSI6ImNtcDk5ZTdsNjAzcjIyeG9pbXN5d
 // Initialize the map
 const map = new mapboxgl.Map({
   container: 'map', // ID of the div where the map will render
-  style: 'mapbox://styles/mapbox/dark-v11', // Map style
+  style: 'mapbox://styles/mapbox/light-v11', // Map style
   center: [-71.09415, 42.36027], // [longitude, latitude]
   zoom: 12, // Initial zoom level
   minZoom: 5, // Minimum allowed zoom
@@ -75,7 +75,7 @@ const map = new mapboxgl.Map({
 
 // Shared styling for both Boston + Cambridge
 const laneStyle = {
-    "line-color": "#8e1db1",
+    "line-color": "#1db160",
     "line-width": 4,
     "line-opacity": 0.3
 };
@@ -132,6 +132,10 @@ map.on("load", async () => {
 
     stations = computeStationTraffic(stations, trips);
 
+    let stationFlow = d3.scaleQuantize()
+        .domain([0, 1])
+        .range([0, 0.5, 1]);
+
     // --- Create radius scale ---
     const radiusScale = d3
         .scaleSqrt()
@@ -152,6 +156,7 @@ map.on("load", async () => {
         .attr("stroke", "white")
         .attr("stroke-width", 1)
         .attr("opacity", 0.8)
+        .style("--departure-ratio", d => stationFlow(d.departures / d.totalTraffic))
         .each(function (d) {
             d3.select(this)
                 .append("title")
@@ -162,18 +167,40 @@ map.on("load", async () => {
 
     // --- Position circles ---
     function updatePositions() {
+
+        // Cache projection for all stations
+        stations.forEach(station => {
+            const { x, y } = map.project([+station.lon, +station.lat]);
+            station.cx = x;
+            station.cy = y;
+        });
+
+        // Apply cached values to circles
         circles
-            .attr("cx", d => getCoords(d).cx)
-            .attr("cy", d => getCoords(d).cy);
+            .attr("cx", d => d.cx)
+            .attr("cy", d => d.cy);
     }
 
     updatePositions();
 
+    let needsUpdate = false;
+
+    function scheduleUpdate() {
+        if (!needsUpdate) {
+            needsUpdate = true;
+            requestAnimationFrame(() => {
+                updatePositions();
+                needsUpdate = false;
+            });
+        }
+    }
+
     // --- Update on map movement ---
-    map.on("move", updatePositions);
-    map.on("zoom", updatePositions);
-    map.on("resize", updatePositions);
-    map.on("moveend", updatePositions);
+    map.on("move", scheduleUpdate);
+    map.on("zoom", scheduleUpdate);
+    map.on("resize", scheduleUpdate);
+    map.on("moveend", scheduleUpdate);
+
 
 
     // --- Reactivity ---
@@ -207,9 +234,10 @@ map.on("load", async () => {
 
         // Update the scatterplot by adjusting the radius of circles
         circles
-            .data(filteredStations)
-            .join('circle') // Ensure the data is bound correctly
-            .attr('r', (d) => radiusScale(d.totalTraffic)); // Update circle sizes
+            .data(filteredStations, d => d.short_name)
+            .join("circle")
+            .attr("r", d => radiusScale(d.totalTraffic))
+            .style("--departure-ratio", d => stationFlow(d.departures / d.totalTraffic));
     }
 
     timeSlider.addEventListener('input', updateTimeDisplay);

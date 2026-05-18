@@ -56,3 +56,62 @@ header {
   color: #777;
   font-style: italic;
 }
+
+#map circle {
+  --color-departures: steelblue;
+  --color-arrivals: darkorange;
+
+  --color: color-mix(
+      in oklch,
+      var(--color-departures) calc(100% * var(--departure-ratio)),
+      var(--color-arrivals)
+  );
+
+  fill: var(--color);
+}
+
+/* Horizontal legend bar */
+#flow-legend-horizontal {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+
+  background: rgba(219, 219, 219, 0.6);
+  padding: 10px 0;
+  margin-top: 10px;
+
+  color: rgb(0, 0, 0);
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+#flow-legend-horizontal .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legend-color {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+/* Must match your color-mix endpoints */
+.legend-color.arrivals {
+  background: darkorange;
+}
+
+.legend-color.balanced {
+  background: purple;
+}
+
+.legend-color.departures {
+  background: steelblue;
+}
+
+#time-slider {
+  width: 500px;
+}
